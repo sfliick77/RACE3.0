@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Taxi City Ultimate: 10 Carros</title>
+    <style>
+        body { margin: 0; overflow: hidden; background-color: #1a1a1a; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; user-select: none; -webkit-user-select: none; }
+        canvas { display: block; }
+        
+        /* UI GERAL */
+        .ui-layer { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; display: flex; flex-direction: column; justify-content: center; align-items: center; }
+        .btn-ui { pointer-events: auto; background: linear-gradient(45deg, #ff9900, #ff5500); border: none; padding: 15px 40px; color: white; font-size: 20px; font-weight: bold; border-radius: 30px; margin: 10px; cursor: pointer; box-shadow: 0 4px 10px rgba(0,0,0,0.5); text-transform: uppercase; transition: transform 0.1s; }
+        .btn-ui:active { transform: scale(0.95); }
+        .btn-secondary { background: linear-gradient(45deg, #555, #333); }
+        .btn-small { padding: 8px 15px; font-size: 14px; position: absolute; top: 20px; z-index: 100; border: 2px solid rgba(255,255,255,0.3); }
+
+        #menu-screen { background: rgba(0, 0, 0, 0.7); backdrop-filter: blur(5px); z-index: 10; }
+        h1 { color: white; font-size: 40px; text-shadow: 0 0 10px #ff9900; margin-bottom: 10px; text-align: center; }
+        
+        /* LOJA NOVA */
+        #shop-screen { background: rgba(0, 0, 0, 0.9); z-index: 11; display: none; }
+        .shop-info { color: white; margin-bottom: 15px; font-size: 18px; text-align: center; width: 80%; }
+        .car-title { font-size: 28px; font-weight: bold; margin-bottom: 5px; }
+        
+        .stat-box { display: flex; justify-content: space-between; background: rgba(255,255,255,0.1); padding: 10px; border-radius: 10px; margin: 10px 0; }
+        .rarity-tag { padding: 5px 10px; border-radius: 5px; font-weight: bold; font-size: 14px; text-shadow: 0 0 5px rgba(0,0,0,0.5); }
+        .rar-comum { background: #888; color: white; }
+        .rar-raro { background: #0077ff; color: white; }
+        .rar-epico { background: #9900ff; color: white; }
+        .rar-lendario { background: linear-gradient(90deg, #ffd700, #ffaa00); color: black; }
+
+        .price-tag { color: #ffd700; font-weight: bold; font-size: 22px; }
+
+        /* HUD JOGO */
+        #game-hud { display: none; position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; }
+        #minimap-container { position: absolute; top: 20px; left: 20px; width: 120px; height: 120px; background: rgba(0,0,0,0.5); border: 2px solid #fff; border-radius: 50%; overflow: hidden; z-index: 90; }
+        #minimap-content { position: relative; width: 100%; height: 100%; transform-origin: center; }
+        .mm-player { position: absolute; width: 6px; height: 6px; background: cyan; border-radius: 50%; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 2; box-shadow: 0 0 5px cyan; }
+        .mm-obj { position: absolute; width: 8px; height: 8px; background: lime; border-radius: 50%; transform: translate(-50%, -50%); z-index: 1; }
+        #mission-panel { position: absolute; top: 20px; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,0.7); padding: 10px 20px; border-radius: 10px; color: white; text-align: center; border: 2px solid white; }
+        #mission-text { font-size: 16px; font-weight: bold; display: block; }
+        #mission-timer { font-size: 22px; color: #ff4444; font-weight: bold; display: none; margin-top: 5px; }
+        .coin-counter { position: absolute; top: 20px; right: 20px; background: rgba(0,0,0,0.6); color: #ffd700; padding: 10px 20px; border-radius: 20px; font-size: 24px; font-weight: bold; display: flex; align-items: center; border: 2px solid #ffd700; }
+
+        /* CONTROLES */
+        #controls { position: absolute; bottom: 20px; width: 100%; height: 150px; pointer-events: none; display: none; justify-content: space-between; padding: 0 20px; box-sizing: border-box; }
+        .control-group { pointer-events: auto; display: flex; gap: 15px; }
+        .btn-ctrl { width: 70px; height: 70px; background: rgba(255, 255, 255, 0.2); border: 2px solid rgba(255,255,255,0.5); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 30px; color: white; user-select: none; touch-action: none; }
+        .btn-ctrl:active { background: rgba(255, 255, 255, 0.5); }
+        .pedals { flex-direction: column; justify-content: flex-end; }
+        .pedals .btn-ctrl { border-radius: 15px; height: 60px; font-size: 20px; }
+    </style>
+</head>
+<body>
+
+    <!-- MENU -->
+    <div id="menu-screen" class="ui-layer">
+        <h1>TAXI CITY <br><span style="font-size:20px; color:#ffd700">ULTIMATE EDITION</span></h1>
+        <p style="color:#aaa; margin-bottom: 20px;">10 Carros, Noite e Física!</p>
+        <button class="btn-ui" onclick="startGame()">JOGAR</button>
+        <button class="btn-ui btn-secondary" onclick="openShop()">GARAGEM</button>
+        <div style="color:white; margin-top:20px">Dinheiro: <span id="menu-money" style="color:#ffd700; font-weight:bold;">0</span></div>
+    </div>
+
+    <!-- LOJA -->
+    <div id="shop-screen" class="ui-layer">
+        <h1 style="font-size: 30px;">GARAGEM</h1>
+        <div class="shop-info">
+            <div id="shop-car-name" class="car-title">Nome do Carro</div>
+            
+            <div class="stat-box">
+                <span id="shop-rarity" class="rarity-tag rar-comum">COMUM</span>
+                <span style="font-size:14px; color:#aaa;">Velocidade: <span id="shop-speed" style="color:white; font-weight:bold;">100%</span></span>
+            </div>
+
+            <div id="shop-car-price" class="price-tag">Preço</div>
+        </div>
+        <div style="pointer-events: auto; display:flex; align-items:center;">
+            <button class="btn-ui btn-secondary" style="padding: 10px 20px;" onclick="prevCar()">◀</button>
+            <button class="btn-ui" id="btn-buy-equip" onclick="buyOrEquip()">EQUIPAR</button>
+            <button class="btn-ui btn-secondary" style="padding: 10px 20px;" onclick="nextCar()">▶</button>
+        </div>
+        <button class="btn-ui btn-secondary" style="margin-top: 20px; font-size: 14px;" onclick="closeShop()">VOLTAR</button>
+    </div>
+
+    <!-- HUD -->
+    <div id="game-hud">
+        <div id="minimap-container"><div id="minimap-content"><div class="mm-player"></div><div class="mm-obj" id="mm-target"></div></div></div>
+        <button class="btn-ui btn-small" style="right: 150px; top: 20px;" onclick="exitToMenu()">MENU</button>
+        <button class="btn-ui btn-small" style="right: 230px; top: 20px;" id="btn-sound" onclick="toggleSound()">SOM</button>
+
+        <div id="mission-panel">
+            <span id="mission-text">Siga a SETA</span>
+            <div id="mission-timer">00:00</div>
+        </div>
+        <div class="coin-counter"><span style="color:#ffd700; margin-right:5px;">$</span> <span id="game-money">0</span></div>
+        
+        <div id="controls">
+            <div class="control-group arrows">
+                <div class="btn-ctrl" id="btn-left">◀</div>
+                <div class="btn-ctrl" id="btn-right">▶</div>
+            </div>
+            <div class="control-group pedals">
+                <div class="btn-ctrl" id="btn-gas">▲</div>
+                <div class="btn-ctrl" id="btn-brake">▼</div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+    <script>
+        // --- GERENCIADOR DE ÁUDIO ---
+        class SoundManager {
+            constructor() { this.ctx = null; this.enabled = true; this.osc = null; }
+            init() { if (!this.ctx) { const AC = window.AudioContext || window.webkitAudioContext; this.ctx = new AC(); } if(this.ctx.state === 'suspended') this.ctx.resume(); }
+            playTone(f, t, d, v=0.1) {
+                if(!this.enabled||!this.ctx) return;
+                const o = this.ctx.createOscillator(); const g = this.ctx.createGain();
+                o.type=t; o.frequency.value=f; g.gain.value=v;
+                g.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime+d);
+                o.connect(g); g.connect(this.ctx.destination);
+                o.start(); o.stop(this.ctx.currentTime+d);
+            }
+            startEngine() {
+                if(!this.enabled||!this.ctx||this.osc) return;
+                this.osc = this.ctx.createOscillator(); this.g = this.ctx.createGain();
+                this.osc.type='sawtooth'; this.osc.frequency.value=50; this.g.gain.value=0.03;
+                this.osc.connect(this.g); this.g.connect(this.ctx.destination); this.osc.start();
+            }
+            stopEngine() { if(this.osc){this.osc.stop(); this.osc=null;} }
+            updatePitch(s) { if(this.osc) this.osc.frequency.setTargetAtTime(50+(Math.abs(s)*150), this.ctx.currentTime, 0.1); }
+            toggle() { this.enabled=!this.enabled; if(!this.enabled) this.stopEngine(); else if(gameMode==='PLAY') this.startEngine(); return this.enabled; }
+        }
+        const sound = new SoundManager();
+
+        // --- DADOS DO JOGADOR ---
+        let playerData = { money: 0, ownedSkins: [0], equippedSkin: 0 };
+        if(localStorage.getItem('taxiUltimateData')) playerData = JSON.parse(localStorage.getItem('taxiUltimateData'));
+
+        // --- LISTA DE 10 CARROS ---
+        const cars = [
+            { id: 0, name: "Sedan Básico", type: "sedan", rarity: "COMUM", speed: 1.0, color: 0xff0000, price: 0 },
+            { id: 1, name: "Compacto Hatch", type: "hatch", rarity: "COMUM", speed: 1.05, color: 0x3366ff, price: 150 },
+            { id: 2, name: "Kombi Clássica", type: "van", rarity: "COMUM", speed: 0.9, color: 0xffffff, price: 300 },
+            
+            { id: 3, name: "Pickup Offroad", type: "pickup", rarity: "RARO", speed: 1.15, color: 0x555555, price: 600 },
+            { id: 4, name: "SUV Blindado", type: "suv", rarity: "RARO", speed: 1.2, color: 0x224422, price: 900 },
+            { id: 5, name: "Muscle V8", type: "muscle", rarity: "RARO", speed: 1.35, color: 0xff5500, price: 1200 },
+            
+            { id: 6, name: "Viatura Policial", type: "police", rarity: "ÉPICO", speed: 1.45, color: 0x111111, price: 1800 },
+            { id: 7, name: "Limousine VIP", type: "limo", rarity: "ÉPICO", speed: 1.5, color: 0xffffff, price: 2500 },
+            
+            { id: 8, name: "Super Esportivo", type: "sport", rarity: "LENDÁRIO", speed: 1.7, color: 0xffcc00, price: 4000 },
+            { id: 9, name: "Cyber Taxi 2077", type: "cyber", rarity: "LENDÁRIO", speed: 1.9, color: 0x00ffff, price: 6000 }
+        ];
+
+        let currentCarStats = cars[0];
+
+        function saveData() { localStorage.setItem('taxiUltimateData', JSON.stringify(playerData)); updateUI(); }
+
+        // --- THREE.JS CONFIG ---
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x87CEEB);
+        scene.fog = new THREE.Fog(0x87CEEB, 20, 100);
+
+        const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.shadowMap.enabled = true;
+        document.body.appendChild(renderer.domElement);
+
+        // ILUMINAÇÃO
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.2);
+        scene.add(ambientLight);
+        const sunLight = new THREE.DirectionalLight(0xffffff, 1);
+        sunLight.position.set(50, 100, 50);
+        sunLight.castShadow = true;
+        sunLight.shadow.mapSize.width = 2048; sunLight.shadow.mapSize.height = 2048;
+        scene.add(sunLight);
+
+        // CHÃO
+        const plane = new THREE.Mesh(new THREE.PlaneGeometry(1000, 1000), new THREE.MeshPhongMaterial({ color: 0x1a1a1a }));
+        plane.rotation.x = -Math.PI / 2; plane.receiveShadow = true;
+        scene.add(plane);
+
+        // CIDADE
+        const buildings = [];
+        const obstacles = [];
+        const buildingGeo = new THREE.BoxGeometry(1, 1, 1);
+        const buildingMat = new THREE.MeshPhongMaterial({ color: 0x555555 });
+        const treeTrunkMat = new THREE.MeshLambertMaterial({color: 0x8B4513});
+        const treeLeavesMat = new THREE.MeshLambertMaterial({color: 0x228B22});
+        const crateMat = new THREE.MeshLambertMaterial({color: 0xcd853f});
+
+        function createTree(x, z) {
+            const group = new THREE.Group();
+            const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.4, 1.5, 6), treeTrunkMat); trunk.position.y = 0.75;
+            const leaves = new THREE.Mesh(new THREE.ConeGeometry(1.5, 3, 8), treeLeavesMat); leaves.position.y = 2.5;
+            group.add(trunk); group.add(leaves); group.position.set(x, 0, z); scene.add(group);
+            buildings.push({x:x, z:z, w:1, d:1});
+        }
+        function createCrate(x, z) {
+            const mesh = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.5, 1.5), crateMat);
+            mesh.position.set(x, 0.75, z); mesh.castShadow = true; mesh.receiveShadow = true;
+            scene.add(mesh); obstacles.push({ mesh: mesh, x: x, z: z, r: 1.5, active: true });
+        }
+        function createCity() {
+            for (let i = 0; i < 350; i++) {
+                const x = (Math.random() - 0.5) * 800; const z = (Math.random() - 0.5) * 800;
+                if (Math.abs(x) < 50 && Math.abs(z) < 50) continue;
+                const type = Math.random();
+                if (type > 0.3) {
+                    const w = Math.random() * 6 + 4; const d = Math.random() * 6 + 4; const h = Math.random() * 30 + 5;
+                    const mesh = new THREE.Mesh(buildingGeo, buildingMat);
+                    mesh.position.set(x, h/2, z); mesh.scale.set(w, h, d);
+                    mesh.castShadow = true; mesh.receiveShadow = true; scene.add(mesh);
+                    buildings.push({ x:x, z:z, w:w, d:d });
+                } else if (type > 0.1) createTree(x, z); else createCrate(x, z);
+            }
+        }
+        createCity();
+
+        // --- CONSTRUTOR DE CARROS ---
+        const carGroup = new THREE.Group();
+        const headLights = new THREE.Group();
+        scene.add(carGroup);
+
+        function buildCarModel(c) {
+            currentCarStats = c;
+            while(carGroup.children.length > 0) carGroup.remove(carGroup.children[0]);
+            headLights.clear();
+
+            const mainCol = new THREE.MeshPhongMaterial({ color: c.color });
+            const blackCol = new THREE.MeshPhongMaterial({ color: 0x111111 });
+            const glassCol = new THREE.MeshPhongMaterial({ color: 0x222222 });
+            const whiteCol = new THREE.MeshPhongMaterial({ color: 0xffffff });
+            const neonCol = new THREE.MeshBasicMaterial({ color: c.color }); 
+
+            // Base comum (Chassis)
+            // Cada bloco abaixo desenha um carro diferente baseado no 'type'
+            
+            if (c.type === 'sedan') {
+                const b = new THREE.Mesh(new THREE.BoxGeometry(2, 0.8, 4), mainCol); b.position.y=0.6; b.castShadow=true; carGroup.add(b);
+                const t = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.6, 2.2), mainCol); t.position.set(0,1.3,-0.4); carGroup.add(t);
+            
+            } else if (c.type === 'hatch') {
+                const b = new THREE.Mesh(new THREE.BoxGeometry(2, 0.8, 3.5), mainCol); b.position.y=0.6; b.castShadow=true; carGroup.add(b);
+                const t = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.7, 2), mainCol); t.position.set(0,1.35,-0.5); carGroup.add(t);
+
+            } else if (c.type === 'van') {
+                const b = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.8, 4.2), mainCol); b.position.y=1.2; b.castShadow=true; carGroup.add(b);
+                const f = new THREE.Mesh(new THREE.BoxGeometry(2, 0.8, 0.2), whiteCol); f.position.set(0, 1.5, 2.15); carGroup.add(f);
+
+            } else if (c.type === 'pickup') {
+                const b = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1, 4.5), mainCol); b.position.y=0.9; b.castShadow=true; carGroup.add(b);
+                const cab = new THREE.Mesh(new THREE.BoxGeometry(2, 0.8, 1.5), mainCol); cab.position.set(0,1.8,0.5); carGroup.add(cab);
+                const bed = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.5, 2), blackCol); bed.position.set(0,1.5,-1.2); carGroup.add(bed);
+
+            } else if (c.type === 'suv') {
+                const b = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.2, 4.6), mainCol); b.position.y=1.0; b.castShadow=true; carGroup.add(b);
+                const t = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.8, 3), mainCol); t.position.set(0,2.0,-0.2); carGroup.add(t);
+
+            } else if (c.type === 'muscle') {
+                const b = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.8, 4.6), mainCol); b.position.y=0.6; b.castShadow=true; carGroup.add(b);
+                const t = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.6, 2), mainCol); t.position.set(0,1.3,-0.5); carGroup.add(t);
+                const hood = new THREE.Mesh(new THREE.BoxGeometry(1, 0.2, 1), blackCol); hood.position.set(0,1.1,1.5); carGroup.add(hood); // Scoop
+
+            } else if (c.type === 'police') {
+                const b = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.8, 4.4), blackCol); b.position.y=0.6; b.castShadow=true; carGroup.add(b);
+                const d = new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.7, 2), whiteCol); d.position.set(0,0.6,0); carGroup.add(d);
+                const t = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.5, 2), whiteCol); t.position.set(0,1.3,-0.2); carGroup.add(t);
+                const s1 = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.2, 0.3), new THREE.MeshBasicMaterial({color:0xff0000})); s1.position.set(-0.5,1.6,-0.2); carGroup.add(s1);
+                const s2 = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.2, 0.3), new THREE.MeshBasicMaterial({color:0x0000ff})); s2.position.set(0.5,1.6,-0.2); carGroup.add(s2);
+
+            } else if (c.type === 'limo') {
+                const b = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.8, 6.5), whiteCol); b.position.y=0.6; b.castShadow=true; carGroup.add(b);
+                const t = new THREE.Mesh(new THREE.BoxGeometry(2, 0.6, 5), whiteCol); t.position.set(0,1.3,-0.5); carGroup.add(t);
+
+            } else if (c.type === 'sport') {
+                const b = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.6, 4.4), mainCol); b.position.y=0.5; b.castShadow=true; carGroup.add(b);
+                const c = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.5, 2), mainCol); c.position.set(0,0.9,-0.2); carGroup.add(c);
+                const spoil = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.1, 0.6), blackCol); spoil.position.set(0,1.2,-2.0); carGroup.add(spoil);
+
+            } else if (c.type === 'cyber') {
+                const b = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.5, 4.6), blackCol); b.position.y=0.5; b.castShadow=true; carGroup.add(b);
+                const top = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.4, 2.5), blackCol); top.position.set(0,0.9,-0.5); carGroup.add(top);
+                // Neons
+                const n1 = new THREE.Mesh(new THREE.BoxGeometry(2.35, 0.1, 4.6), neonCol); n1.position.y=0.3; carGroup.add(n1);
+                const n2 = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.1, 4.8), neonCol); n2.position.set(1.2, 0.3, 0); carGroup.add(n2);
+                const n3 = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.1, 4.8), neonCol); n3.position.set(-1.2, 0.3, 0); carGroup.add(n3);
+            }
+
+            // Rodas (Ajuste para Limo)
+            const wGeo = new THREE.CylinderGeometry(0.4,0.4,0.4,16); const wMat = new THREE.MeshBasicMaterial({color:0x000000});
+            let wheels = [[1.1,1.2],[-1.1,1.2],[1.1,-1.2],[-1.1,-1.2]];
+            if(c.type === 'limo') wheels = [[1.1,2.5],[-1.1,2.5],[1.1,-2.5],[-1.1,-2.5],[1.1,0],[-1.1,0]]; // 6 Rodas
+            
+            wheels.forEach(p=>{
+                const w = new THREE.Mesh(wGeo, wMat); w.rotation.z=Math.PI/2; w.position.set(p[0],0.4,p[1]); carGroup.add(w);
+            });
+
+            // Faróis
+            const hlL = new THREE.SpotLight(0xffffff, 0); hlL.angle = 0.5; hlL.decay = 2; hlL.distance = 50;
+            hlL.position.set(0.8, 0.8, 1.8); hlL.target.position.set(0.8, 0, 15);
+            carGroup.add(hlL); carGroup.add(hlL.target);
+            const hlR = hlL.clone();
+            hlR.position.set(-0.8, 0.8, 1.8); hlR.target.position.set(-0.8, 0, 15);
+            carGroup.add(hlR); carGroup.add(hlR.target);
+            headLights.add(hlL); headLights.add(hlR);
+        }
+
+        // --- SISTEMA DE PARTÍCULAS (DRIFT) ---
+        const particles = [];
+        const particleGeo = new THREE.PlaneGeometry(0.5, 0.5);
+        const particleMat = new THREE.MeshBasicMaterial({ color: 0xaaaaaa, transparent: true, opacity: 0.6, side: THREE.DoubleSide });
+        function emitSmoke() {
+            if(Math.random() > 0.3) return;
+            const p = new THREE.Mesh(particleGeo, particleMat);
+            const offset = (Math.random() > 0.5 ? 1 : -1);
+            const worldPos = new THREE.Vector3(offset * 1.1, 0.2, -1.2).applyMatrix4(carGroup.matrixWorld);
+            p.position.copy(worldPos); p.rotation.x = -Math.PI/2; p.userData = { life: 1.0 };
+            scene.add(p); particles.push(p);
+        }
+        function updateParticles() {
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i]; p.userData.life -= 0.03; p.position.y += 0.05; p.scale.multiplyScalar(1.05); p.material.opacity = p.userData.life * 0.5;
+                if (p.userData.life <= 0) { scene.remove(p); particles.splice(i, 1); }
+            }
+        }
+
+        // --- GAME LOGIC ---
+        const guideArrow = new THREE.Group();
+        const am = new THREE.Mesh(new THREE.ConeGeometry(0.5, 1.5, 16), new THREE.MeshBasicMaterial({color:0xffff00, transparent:true, opacity:0.6}));
+        am.rotation.x=Math.PI/2; am.position.z=1.5; guideArrow.add(am); scene.add(guideArrow);
+        
+        const marker = new THREE.Group();
+        const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.5,0.5,100,16), new THREE.MeshBasicMaterial({color:0x00ff00, transparent:true, opacity:0.3}));
+        beam.position.y=50; marker.add(beam);
+        const light = new THREE.PointLight(0x00ff00, 2, 50); light.position.y=2; marker.add(light); scene.add(marker);
+
+        let missionState='WAITING', missionTimer=0;
+        function setMission() {
+            let cx, cz, valid=false;
+            while(!valid) {
+                valid=true; cx=(Math.random()-0.5)*700; cz=(Math.random()-0.5)*700;
+                for(let b of buildings) if(Math.abs(cx-b.x)<b.w && Math.abs(cz-b.z)<b.d) valid=false;
+                if(carGroup.position.distanceTo(new THREE.Vector3(cx,0,cz)) < 200) valid=false;
+            }
+            marker.position.set(cx,0,cz);
+        }
+        setMission();
+
+        let inputs={up:false,down:false,left:false,right:false};
+        let speed=0, angle=0, gameMode='MENU', dayTime = 0;
+
+        function setupTouch(id, k) {
+            const el=document.getElementById(id);
+            const fn=(s)=>(e)=>{e.preventDefault();inputs[k]=s;el.style.background=s?"rgba(255,255,255,0.6)":"rgba(255,255,255,0.2)"};
+            el.addEventListener('touchstart',fn(true)); el.addEventListener('touchend',fn(false));
+            el.addEventListener('mousedown',fn(true)); el.addEventListener('mouseup',fn(false));
+        }
+        setupTouch('btn-gas','up'); setupTouch('btn-brake','down'); setupTouch('btn-left','left'); setupTouch('btn-right','right');
+        document.addEventListener('keydown',e=>{if(gameMode==='PLAY'){if(e.key==='w'||e.key==='ArrowUp')inputs.up=true;if(e.key==='s'||e.key==='ArrowDown')inputs.down=true;if(e.key==='a'||e.key==='ArrowLeft')inputs.left=true;if(e.key==='d'||e.key==='ArrowRight')inputs.right=true;}});
+        document.addEventListener('keyup',e=>{if(gameMode==='PLAY'){if(e.key==='w'||e.key==='ArrowUp')inputs.up=false;if(e.key==='s'||e.key==='ArrowDown')inputs.down=false;if(e.key==='a'||e.key==='ArrowLeft')inputs.left=false;if(e.key==='d'||e.key==='ArrowRight')inputs.right=false;}});
+
+        function startGame() { sound.init(); gameMode='PLAY'; document.getElementById('menu-screen').style.display='none'; document.getElementById('game-hud').style.display='block'; document.getElementById('controls').style.display='flex'; buildCarModel(cars[playerData.equippedSkin]); sound.startEngine(); }
+        function exitToMenu() { gameMode='MENU'; sound.stopEngine(); speed=0; document.getElementById('game-hud').style.display='none'; document.getElementById('menu-screen').style.display='flex'; }
+
+        // --- LOJA UI ---
+        function openShop() { gameMode='SHOP'; document.getElementById('menu-screen').style.display='none'; document.getElementById('shop-screen').style.display='flex'; updateShopUI(); }
+        function closeShop() { gameMode='MENU'; buildCarModel(cars[playerData.equippedSkin]); document.getElementById('shop-screen').style.display='none'; document.getElementById('menu-screen').style.display='flex'; }
+        
+        let shopIdx=0;
+        function updateShopUI() { 
+            const c=cars[shopIdx]; 
+            document.getElementById('shop-car-name').innerText=c.name;
+            const rTag = document.getElementById('shop-rarity');
+            rTag.innerText = c.rarity;
+            rTag.className = "rarity-tag rar-" + c.rarity.toLowerCase().replace('á','a'); // "COMUM", "RARO"...
+            
+            document.getElementById('shop-speed').innerText = Math.round(c.speed * 100) + "%";
+            
+            const btn=document.getElementById('btn-buy-equip'); const pr=document.getElementById('shop-car-price');
+            buildCarModel(c);
+            
+            if(playerData.ownedSkins.includes(c.id)) { 
+                pr.innerText="ADQUIRIDO"; pr.style.color="#0f0"; 
+                btn.innerText=(playerData.equippedSkin===c.id)?"EQUIPADO":"EQUIPAR"; 
+                btn.disabled=(playerData.equippedSkin===c.id); 
+            } else { 
+                pr.innerText=c.price+" $"; pr.style.color="#ffd700"; 
+                btn.innerText="COMPRAR"; btn.disabled=false; 
+            }
+        }
+        function prevCar(){shopIdx=(shopIdx>0)?shopIdx-1:cars.length-1;updateShopUI();}
+        function nextCar(){shopIdx=(shopIdx<cars.length-1)?shopIdx+1:0;updateShopUI();}
+        function buyOrEquip(){const c=cars[shopIdx]; if(playerData.ownedSkins.includes(c.id)){playerData.equippedSkin=c.id;saveData();updateShopUI();}else if(playerData.money>=c.price){playerData.money-=c.price;playerData.ownedSkins.push(c.id);playerData.equippedSkin=c.id;saveData();updateShopUI();}else alert("Você precisa de " + (c.price - playerData.money) + " moedas!");}
+        function updateUI(){document.getElementById('menu-money').innerText=playerData.money; document.getElementById('game-money').innerText=playerData.money;}
+
+        // --- LOOP PRINCIPAL ---
+        const clock = new THREE.Clock();
+        function animate() {
+            requestAnimationFrame(animate);
+            const dt = clock.getDelta();
+
+            dayTime += dt * 0.05;
+            const sunY = Math.sin(dayTime) * 100; const sunZ = Math.cos(dayTime) * 100;
+            sunLight.position.set(50, sunY, sunZ);
+            
+            let skyColor;
+            if (sunY > 20) skyColor = new THREE.Color(0x87CEEB);
+            else if (sunY > -10) skyColor = new THREE.Color(0xff8c00);
+            else skyColor = new THREE.Color(0x050510);
+            
+            scene.background.lerp(skyColor, 0.05); scene.fog.color.lerp(skyColor, 0.05);
+
+            const isNight = sunY < 0;
+            headLights.children.forEach(l => { if(l.isSpotLight) l.intensity = isNight ? 2 : 0; });
+            ambientLight.intensity = isNight ? 0.05 : 0.6;
+
+            if (gameMode === 'PLAY') {
+                // Aceleração baseada no status do carro
+                const acc = 0.02 * (currentCarStats.speed || 1.0);
+                
+                if(inputs.up) speed+=acc; if(inputs.down) speed-=acc;
+                speed *= 0.98;
+                if(Math.abs(speed)>0.1) {
+                    if(inputs.left) { angle+=0.05*Math.sign(speed); emitSmoke(); }
+                    if(inputs.right) { angle-=0.05*Math.sign(speed); emitSmoke(); }
+                }
+
+                const vx = Math.sin(angle)*speed; const vz = Math.cos(angle)*speed;
+                const nextX = carGroup.position.x+vx; const nextZ = carGroup.position.z+vz;
+                
+                let hit=false;
+                for(let b of buildings) if(nextX>b.x-b.w/2-1.2 && nextX<b.x+b.w/2+1.2 && nextZ>b.z-b.d/2-1.2 && nextZ<b.z+b.d/2+1.2) hit=true;
+                for(let o of obstacles) {
+                    const d = Math.sqrt((nextX-o.x)**2 + (nextZ-o.z)**2);
+                    if(d < 2.5) { o.x += vx * 1.5; o.z += vz * 1.5; o.mesh.position.set(o.x, 0.75, o.z); o.mesh.rotation.y += Math.random()*0.1; speed *= 0.8; }
+                }
+
+                if(!hit) { carGroup.position.x=nextX; carGroup.position.z=nextZ; } else speed*=-0.5;
+                carGroup.rotation.y=angle;
+                sound.updatePitch(speed);
+                updateParticles();
+
+                guideArrow.position.copy(carGroup.position); guideArrow.position.y+=3.5; guideArrow.lookAt(marker.position.x, guideArrow.position.y, marker.position.z);
+
+                const dist = carGroup.position.distanceTo(new THREE.Vector3(marker.position.x,0,marker.position.z));
+                const txt = document.getElementById('mission-text'); const tim = document.getElementById('mission-timer');
+                
+                if(missionState==='WAITING') {
+                    beam.material.color.setHex(0x00ff00); light.color.setHex(0x00ff00);
+                    txt.innerText="Passageiro (LUZ VERDE)"; txt.style.color="#0f0"; tim.style.display='none';
+                    document.getElementById('mm-target').style.background = 'lime';
+                    if(dist<5) { missionState='DELIVERING'; sound.playTone(600,'square',0.2); setMission(); missionTimer=60; }
+                } else {
+                    beam.material.color.setHex(0xff0000); light.color.setHex(0xff0000);
+                    txt.innerText="Destino (LUZ VERMELHA)"; txt.style.color="#f00"; tim.style.display='block';
+                    document.getElementById('mm-target').style.background = 'red';
+                    missionTimer-=dt; tim.innerText=Math.ceil(missionTimer);
+                    if(dist<5) { missionState='WAITING'; sound.playTone(800,'sine',0.4); playerData.money+=150; saveData(); setMission(); }
+                    if(missionTimer<=0) { missionState='WAITING'; setMission(); }
+                }
+
+                const mmContent = document.getElementById('minimap-content');
+                const mmTarget = document.getElementById('mm-target');
+                mmContent.style.transform = `rotate(${-angle}rad)`;
+                const relX = marker.position.x - carGroup.position.x; const relZ = marker.position.z - carGroup.position.z;
+                const scale = 0.5; 
+                mmTarget.style.left = (50 + relX * scale) + '%'; mmTarget.style.top = (50 + relZ * scale) + '%';
+
+                const camOff = new THREE.Vector3(0, 8, -14).applyMatrix4(carGroup.matrixWorld);
+                camera.position.lerp(camOff, 0.1); camera.lookAt(carGroup.position);
+
+            } else {
+                const t=Date.now()*0.0005;
+                camera.position.set(carGroup.position.x+Math.sin(t)*12, carGroup.position.y+6, carGroup.position.z+Math.cos(t)*12);
+                camera.lookAt(carGroup.position);
+            }
+            renderer.render(scene, camera);
+        }
+        window.addEventListener('resize', () => { camera.aspect=window.innerWidth/window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight); });
+        updateUI(); animate();
+    </script>
+</body>
+</html>
